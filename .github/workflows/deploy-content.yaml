@@ -15,7 +15,7 @@ on:
         default: ""
       account:
         type: choice
-        description: AWS account
+        description: AWS environment
         required: true
         default: "dev"
         options:
@@ -24,42 +24,73 @@ on:
           - live
 
 jobs:
-  deployment-run-dev:
-    if: ${{ inputs.account  == 'dev' }}
-    uses: nationalarchives/ds-github-actions/.github/workflows/website-static-content-deploy.yml@main
-    with:
-      base_role: "arn:aws:iam::846769538626:role/GithubOIDCProviderIAMRolePermissions-Role-I80RXHT6O1PL"
-      playbook_role: "arn:aws:iam::846769538626:role/s-devops-ansible-amis"
-      region: "eu-west-2"
-      account: "${{ inputs.account }}"
+  run-deployment:
+    runs-on: ubuntu-latest
+    env:
+      branch : "${{ github.event.inputs.branch }}"
       repo: "${{ github.event.repository.name }}"
+      user: "${{ github.actor }}"
+      region: "eu-west-2"
+      working-directory: "components/terraform"
+      environment: "${{ inputs.environment }}"
       release: "${{ inputs.release }}"
-      branch: "${{ inputs.branch }}"
       target-dir: "readers"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: "${{ github.event.inputs.branch }}"
+          persist-credentials: false
+      - name: config dev
+        if: ${{ env.environment  == 'dev' }}
+        run: |
+          echo "account_id=846769538626" >> "$GITHUB_ENV"
+          echo "assume-role=arn:aws:iam::846769538626:role/GithubOIDCProviderIAMRolePermissions-Role-I80RXHT6O1PL" >> "$GITHUB_ENV"
+      - name: config staging
+        if: ${{ env.environment  == 'staging' }}
+        run: |
+          echo "account_id=337670467269" >> "$GITHUB_ENV"
+          echo "assume-role=arn:aws:iam::337670467269:role/GitHubActionRole" >> "$GITHUB_ENV"
+      - name: config live
+        if: ${{ env.environment  == 'live' }}
+        run: |
+          echo "account_id=968803923593" >> "$GITHUB_ENV"
+          echo "assume-role=arn:aws:iam::968803923593:role/github-oidc-Role-1QSZDDE2NZQV0" >> "$GITHUB_ENV"
 
-  deployment-run-staging:
-    if: ${{ inputs.account  == 'staging' }}
-    uses: nationalarchives/ds-github-actions/.github/workflows/website-static-content-deploy.yml@main
-    with:
-      base_role: "arn:aws:iam::337670467269:role/GitHubActionRole"
-      playbook_role: "arn:aws:iam::337670467269:role/s-devops-ansible-amis"
-      region: "eu-west-2"
-      account: "${{ inputs.account }}"
-      repo: "${{ github.event.repository.name }}"
-      release: "${{ inputs.release }}"
-      branch: "${{ inputs.branch }}"
-      target-dir: "readers"
+      - name: checkout repo with release
+        if: "${{ inputs.release != '' }}"
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: "${{ inputs.release }}"
 
-  deployment-run-live:
-    if: ${{ inputs.account  == 'live' }}
-    uses: nationalarchives/ds-github-actions/.github/workflows/website-static-content-deploy.yml@main
-    with:
-      base_role: "arn:aws:iam::968803923593:role/github-oidc-Role-1QSZDDE2NZQV0"
-      playbook_role: "arn:aws:iam::968803923593:role/s-devops-ansible-amis"
-      region: "eu-west-2"
-      account: "${{ inputs.account }}"
-      repo: "${{ github.event.repository.name }}"
-      release: "${{ inputs.release }}"
-      branch: "${{ inputs.branch }}"
-      target-dir: "readers"
+      - name: checkout repo with branch
+        if: "${{ inputs.release == '' }}"
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: configure AWS credentials
+        uses: ./.github/actions/configure-aws-credentials
+        with:
+          region: "${{ env.region }}"
+          assume-role: "${{ env.assume-role }}"
+
+      - name: setup runtime
+        uses: ./.github/actions/setup-runtime
+        with:
+          repo: "${{ env.repo }}"
+
+      - name: prepare deployment package
+        uses: ./.github/actions/prepare-deployment-script
+        with:
+          environment: "${{ env.environment }}"
+          repo: "${{ env.repo }}"
+          target-dir: "${{ env.target-dir }}"
+
+      - name: invoke AWS CodeDeploy
+        uses: ./.github/actions/invoke-aws-codedeploy
+        with:
+          user: "${{ env.user }}"
+          environment: "${{ env.environment }}"
+          repo: "${{ env.repo }}"
 ...

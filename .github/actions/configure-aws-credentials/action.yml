@@ -1,0 +1,20 @@
+---
+name: Configure AWS credentials
+
+inputs:
+  region:
+    description: "AWS region to use for credentials"
+    required: false
+    default: "eu-west-2"
+  assume-role:
+    description: "ARN of the role to assume for AWS credentials"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
+      with:
+        aws-region: "${{ inputs.region }}"
+        role-to-assume: "${{ inputs.assume-role }}"
+        role-session-name: GithubActionsSession
+...

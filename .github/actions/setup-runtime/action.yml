@@ -1,0 +1,30 @@
+---
+name: Setup runtime
+
+inputs:
+  repo:
+    description: "Repository name"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: copy requiment file
+      env:
+        repo: "${{ inputs.repo }}"
+      shell: bash
+      run: |
+        cp ./.github/workflows/requirements-aws-cli.txt .
+
+    - name: set up python
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      with:
+          python-version: '3.13' # Version range or exact version of a Python version to use, using SemVer's version range syntax
+          architecture: 'x64' # optional x64 or x86. Defaults to x64 if not specified
+          cache: 'pip'
+          cache-dependency-path: '**/requirements-aws-cli.txt'
+
+    - name: install python dependencies
+      shell: bash
+      run: |
+        pip install -r scripts/requirements-aws-cli.txt
+...
