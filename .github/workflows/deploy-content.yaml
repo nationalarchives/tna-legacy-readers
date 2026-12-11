@@ -40,15 +40,17 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: "${{ github.event.inputs.branch }}"
-          persist-credentials: false
+
       - name: config dev
         if: ${{ env.environment  == 'dev' }}
         run: |
           echo "assume-role=arn:aws:iam::846769538626:role/GithubOIDCProviderIAMRolePermissions-Role-I80RXHT6O1PL" >> "$GITHUB_ENV"
+
       - name: config staging
         if: ${{ env.environment  == 'staging' }}
         run: |
           echo "assume-role=arn:aws:iam::337670467269:role/GitHubActionRole" >> "$GITHUB_ENV"
+
       - name: config live
         if: ${{ env.environment  == 'live' }}
         run: |
